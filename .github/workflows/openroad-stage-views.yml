@@ -1,0 +1,100 @@
+name: Capture OpenROAD stage views
+on:
+  push:
+    branches: ['codex/openroad-stage-views']
+    paths: ['.github/workflows/openroad-stage-views.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    env:
+      OPENLANE_IMAGE: ghcr.io/efabless/openlane2@sha256:37c3bd4ea0534a276cb2deb88d601044857bad2807b9bc5b36efe9d02c62624e
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the baseline RTL-to-GDSII flow
+        run: |
+          mkdir -p stage-views pdk-cache
+          docker pull "$OPENLANE_IMAGE"
+          for attempt in 1 2 3; do
+            if docker run --rm -v "$PWD:/work" -w /work "$OPENLANE_IMAGE" openlane --pdk-root /work/pdk-cache --pdk sky130 --skip Checker.YosysSynthChecks --run-tag "CAPTURE_$attempt" openlane/soc_core/config.json; then
+              printf '%s\n' "$attempt" > stage-views/run-attempt.txt
+              exit 0
+            fi
+            if find "openlane/soc_core/runs/CAPTURE_$attempt" -name '*.odb' -print -quit 2>/dev/null | grep -q .; then
+              exit 1
+            fi
+            if [ "$attempt" != 3 ]; then sleep 10; fi
+          done
+          exit 1
+      - name: Export real OpenROAD layout views and GUI windows
+        if: always()
+        run: |
+          command -v Xvfb && command -v import || {
+            sudo apt-get update
+            sudo apt-get install -y xvfb imagemagick
+          }
+          Xvfb :87 -screen 0 1440x1000x24 -ac >stage-views/xvfb.log 2>&1 &
+          display_pid=$!
+          trap 'kill "$display_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          attempt=$(cat stage-views/run-attempt.txt 2>/dev/null || echo 1)
+          run="openlane/soc_core/runs/CAPTURE_$attempt"
+          printf 'stage\tOpenLane database\n' > stage-views/provenance.tsv
+          missing=0
+          while read -r label stage; do
+            db=$(find "$run" -maxdepth 2 -path "*-openroad-$stage/soc_core.odb" -print -quit)
+            if [ -z "$db" ]; then echo "::error::Missing database for $stage"; missing=1; continue; fi
+            printf '%s\t%s\n' "$label" "$db" >> stage-views/provenance.tsv
+            cat > stage-views/capture.tcl <<EOF
+          read_db /work/$db
+          catch {gui::fit}
+          if {[llength [info commands save_image]]} {
+            if {[catch {save_image -width 1500 /work/stage-views/$label-layout.png} error]} {
+              puts stderr \$error
+            }
+          }
+          EOF
+            name="openroad-view-$label"
+            docker run -d --name "$name" -e DISPLAY=:87 -e QT_QPA_PLATFORM=xcb -v /tmp/.X11-unix:/tmp/.X11-unix -v "$PWD:/work" -w /work "$OPENLANE_IMAGE" openroad -no_init -gui /work/stage-views/capture.tcl
+            ready=0
+            for tick in $(seq 1 45); do
+              if [ -s "stage-views/$label-layout.png" ]; then ready=1; break; fi
+              if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then break; fi
+              sleep 1
+            done
+            docker logs "$name" >"stage-views/$label.log" 2>&1 || true
+            if [ "$ready" = 1 ]; then
+              sleep 1
+              DISPLAY=:87 import -window root "stage-views/$label-window.png" || true
+            else
+              echo "::error::OpenROAD did not export $label"
+              missing=1
+            fi
+            docker rm -f "$name" >/dev/null
+          done <<'STAGES'
+          01-floorplan floorplan
+          02-io-placement ioplacement
+          03-power-grid generatepdn
+          04-global-placement globalplacement
+          05-detailed-placement detailedplacement
+          06-clock-tree cts
+          07-global-routing globalrouting
+          08-detailed-routing detailedrouting
+          STAGES
+          if [ -d "$run/final" ]; then
+            cp "$run"/final/gds/soc_core.gds stage-views/ || true
+            cp "$run"/final/def/soc_core.def stage-views/ || true
+          fi
+          test "$missing" -eq 0
+      - name: Upload physical stage screenshots and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openroad-physical-stage-views
+          path: stage-views/
+          if-no-files-found: error
