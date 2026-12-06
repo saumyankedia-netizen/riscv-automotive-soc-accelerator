@@ -1,5 +1,10 @@
 # PicoRV32 SoC with MMIO MAC Accelerator
 
+![Verilog](https://img.shields.io/badge/RTL-Verilog%20%7C%20SystemVerilog-2563eb)
+![Platform](https://img.shields.io/badge/PDK-SKY130-0f766e)
+![Flow](https://img.shields.io/badge/Physical%20design-OpenLane%202-7c3aed)
+[![OpenLane flow](https://github.com/saumyankedia-netizen/riscv-automotive-soc-accelerator/actions/workflows/openlane.yml/badge.svg)](https://github.com/saumyankedia-netizen/riscv-automotive-soc-accelerator/actions/workflows/openlane.yml)
+
 A small RISC-V system-on-chip prototype that connects a PicoRV32 CPU to a multi-cycle arithmetic accelerator through memory-mapped I/O. The repository includes synthesizable RTL, standalone and system-level SystemVerilog testbenches, a firmware image, an OpenLane 2 configuration for SkyWater SKY130, and implementation reports.
 
 > **Project scope:** academic hardware prototype. “Automotive safety” is the application context; this design is not ISO 26262 certified, production qualified, or silicon validated.
@@ -26,6 +31,10 @@ flowchart LR
 ```
 
 The accelerator is controlled through MMIO registers. Firmware writes operands and an operation, sets START, polls BUSY/DONE, then reads the result. The design uses a multi-cycle handshake so the CPU-to-peripheral interaction is visible in simulation.
+
+### Physical-design snapshot
+
+![OpenLane layout views from the project report](reports/images/06_gdsii_full_die.svg)
 
 ## Repository map
 
