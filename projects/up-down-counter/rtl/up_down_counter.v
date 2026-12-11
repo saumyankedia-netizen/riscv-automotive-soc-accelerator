@@ -1,0 +1,20 @@
+module up_down_counter (
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire       enable,
+    input  wire       count_up,
+    output reg  [3:0] count
+);
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            count <= 4'b0000;
+        else if (enable) begin
+            if (count_up)
+                count <= count + 1'b1;
+            else
+                count <= count - 1'b1;
+        end
+    end
+
+endmodule

@@ -5,9 +5,9 @@
 ![Flow](https://img.shields.io/badge/Physical%20design-OpenLane%202-7c3aed)
 [![OpenLane flow](https://github.com/saumyankedia-netizen/riscv-automotive-soc-accelerator/actions/workflows/openlane.yml/badge.svg)](https://github.com/saumyankedia-netizen/riscv-automotive-soc-accelerator/actions/workflows/openlane.yml)
 
-A small RISC-V system-on-chip prototype that connects a PicoRV32 CPU to a multi-cycle arithmetic accelerator through memory-mapped I/O. The repository includes synthesizable RTL, standalone and system-level SystemVerilog testbenches, a firmware image, an OpenLane 2 configuration for SkyWater SKY130, and implementation reports.
+A hardware portfolio repository centered on a PicoRV32 SoC with an MMIO-controlled arithmetic accelerator. It also contains compact RTL portfolio implementations for a synchronous FIFO and a 4-bit up/down counter, plus a CMOS characterization project brief. Each project states what source and evidence are actually present.
 
-> **Project scope:** academic hardware prototype. “Automotive safety” is the application context; this design is not ISO 26262 certified, production qualified, or silicon validated.
+> **Project scope:** academic hardware prototype. “Automotive safety” is application context only; the design is not ISO 26262 certified, production qualified, or silicon validated. FIFO and counter source files in `projects/` are portfolio reference implementations added to make the listed project topics inspectable; they are not represented as recovered historical source or as measured physical-design results.
 
 ## What is implemented
 
@@ -32,9 +32,7 @@ flowchart LR
 
 The accelerator is controlled through MMIO registers. Firmware writes operands and an operation, sets START, polls BUSY/DONE, then reads the result. The design uses a multi-cycle handshake so the CPU-to-peripheral interaction is visible in simulation.
 
-### Physical-design snapshot
-
-![OpenLane layout views from the project report](reports/images/06_gdsii_full_die.svg)
+For the actual SoC flow output, use the linked GitHub Actions run and its downloadable artifact.
 
 ## Repository map
 
@@ -49,7 +47,10 @@ The accelerator is controlled through MMIO registers. Firmware writes operands a
 | `sim/firmware.hex` | Bare-metal test program image |
 | `openlane/` | OpenLane 2 configuration and timing constraints |
 | `.github/workflows/openlane.yml` | CI flow for OpenLane 2 on SKY130 |
-| `reports/` | Design, verification, timing, QoR, power, and physical-design notes |
+| `reports/` | Available SoC flow evidence and limitations |
+| `projects/synchronous-fifo/` | 16 × 8 synchronous FIFO RTL portfolio implementation |
+| `projects/up-down-counter/` | 4-bit up/down counter RTL portfolio implementation |
+| `projects/cmos-characterization/` | Resume-aligned project scope and evidence checklist; no fabricated Virtuoso results |
 
 ## Run the simulations
 
@@ -63,31 +64,25 @@ run_sim.bat
 
 The script compiles and runs the standalone accelerator testbench followed by the full SoC testbench. It writes VCD waveforms under `sim/` for inspection.
 
-The checked-in reports document **9 standalone accelerator cases** and **5 processor-level firmware cases**. Review the actual simulator output when rerunning; the report is not a substitute for a fresh run on your machine.
+The testbenches are included as source, but prior numeric test claims were removed because matching raw simulator logs were not available in the repository. Review the simulator output when rerunning.
 
 ## Physical-design flow
 
-The GitHub Actions workflow runs OpenLane 2 with the `sky130` PDK and `openlane/soc_core/config.json`, then uploads available GDS, DEF, and report files as a workflow artifact. Browse **Actions → RTL to GDSII Flow (OpenLane 2 / Sky130)** to inspect a run and download its artifact.
+The GitHub Actions workflow runs OpenLane 2 with the `sky130` PDK and `openlane/soc_core/config.json`, then uploads available GDS, DEF, and report files as a workflow artifact. [Open the latest workflow run](https://github.com/saumyankedia-netizen/riscv-automotive-soc-accelerator/actions/workflows/openlane.yml) to inspect its logs and download the artifact. The checked-in OpenLane configuration has LVS disabled, so this repository does not claim an LVS pass. A successful workflow is not foundry signoff or silicon validation.
 
-The project reports a compute-only multiplication comparison of **4 accelerator compute cycles versus 76 software loop cycles (19×)**. This excludes firmware setup, MMIO traffic, and end-to-end application latency; it is not a whole-program speedup claim.
-
-See [the RTL-to-GDSII implementation report](reports/02_RTL_to_GDSII_Implementation_Report.md) for constraints and flow details. A flow configuration or uploaded artifact does not, by itself, establish foundry signoff or silicon validation.
+See [the implementation evidence note](reports/README.md) for the available run artifact and evidence limits. A flow configuration or uploaded artifact does not, by itself, establish foundry signoff or silicon validation.
 
 ## Current limitations
 
-- The resume and project notes identify setup violations at slow corners that still need review.
-- The RTL overflow flag is documented as ineffective and needs correction before relying on it.
-- The 19× figure is a compute-only microbenchmark.
+- The resume notes setup violations at slow corners that still need review; supporting raw reports are not included here.
+- The RTL overflow flag needs correction before relying on it.
+- No PPA or verification metric is claimed without matching raw run logs.
 - This prototype does not implement an INT8 CNN accelerator yet; extending the MAC toward INT8 is future work.
 - No automotive functional-safety certification or production readiness is claimed.
 
-## Reports and evidence
+## Resume project materials
 
-- [SoC and accelerator design](reports/01_SoC_Accelerator_Design_Report.md)
-- [RTL-to-GDSII implementation](reports/02_RTL_to_GDSII_Implementation_Report.md)
-- [Verification and simulation](reports/03_Verification_and_Simulation_Report.md)
-- [Timing, QoR, power, and constraints](reports/05_Timing_QoR_Power_and_Constraints_Report.md)
-- [Automotive safety context and roadmap](reports/04_Automotive_Safety_and_Roadmap.md)
+See [the project portfolio index](projects/README.md) for the FIFO, counter, and CMOS characterization material and its provenance notes.
 
 ## Credits and references
 
